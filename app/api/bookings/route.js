@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { getBookings, setBookings } from "../../../lib/kv";
-import { findCategory, overlaps } from "../../../lib/categories";
+import { findCategory, hasFreeWorker } from "../../../lib/categories";
 
-export async function GET() {
-  const bookings = await getBookings();
-  return NextResponse.json({ bookings });
+// Без пароля мастера отдаём только занятое время: телефоны и госномера
+// клиентов посторонним видеть нельзя.
+export async function GET(request) {
+  const password = request.headers.get("x-admin-password");
+  const isAdmin = !!process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD;
+  const all = await getBookings();
+  const bookings = isAdmin ? all : all.map(({ date, start, duration }) => ({ date, start, duration }));
+  return NextResponse.json({ bookings }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request) {
@@ -23,10 +28,8 @@ export async function POST(request) {
   }
 
   const bookings = await getBookings();
-  const clash = bookings.some(
-    (b) => b.date === date && overlaps(start, category.duration, b.start, b.duration)
-  );
-  if (clash) {
+  const dayBookings = bookings.filter((b) => b.date === date);
+  if (!hasFreeWorker(start, category.duration, dayBookings)) {
     return NextResponse.json({ error: "Это время уже занято, выберите другое." }, { status: 409 });
   }
 

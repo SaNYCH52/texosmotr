@@ -56,6 +56,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   padding: 0 24px;
 }
 
+/* Requisites */
+.requisites { border-bottom: 1px solid var(--line-soft); font-size: 12px; color: var(--muted); }
+.section-inner.requisites-inner { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; padding-top: 8px; padding-bottom: 8px; }
+.requisites a { text-decoration: none; }
+
 /* Header */
 .header {
   position: sticky;
@@ -105,6 +110,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 @media (max-width: 860px) {
   .nav { display: none; }
+}
+
+@media (max-width: 560px) {
+  .header-inner { padding-left: 16px; padding-right: 16px; gap: 10px; }
+  .header-phone { white-space: nowrap; font-size: 12px; }
+  .header-phone svg { display: none; }
+  .admin-btn { padding: 7px 8px; font-size: 11px; }
+  .admin-btn svg { display: none; }
+  .brand-name { font-size: 12px; }
 }
 
 /* Hero */
@@ -160,7 +174,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: var(--paper);
   color: var(--ink);
   border-radius: 6px;
-  padding: 26px 26px 22px;
+  padding: 26px 26px 58px;
   position: relative;
   box-shadow: 0 24px 60px -20px rgba(0,0,0,0.6);
   border: 1px solid #d8d2c2;

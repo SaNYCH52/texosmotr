@@ -22,6 +22,9 @@ import {
   ADDRESS,
   PHONE_DISPLAY,
   PHONE_TEL,
+  IP_NAME,
+  OGRNIP,
+  INN,
   toISO,
   minutesToTime,
   isSameDay,
@@ -37,9 +40,12 @@ import {
    API helpers
 --------------------------------------------------------------- */
 
-async function apiGetBookings() {
+async function apiGetBookings(password) {
   try {
-    const res = await fetch("/api/bookings", { cache: "no-store" });
+    const res = await fetch("/api/bookings", {
+      cache: "no-store",
+      headers: password ? { "x-admin-password": password } : {},
+    });
     if (!res.ok) return [];
     const data = await res.json();
     return data.bookings || [];
@@ -201,14 +207,14 @@ export default function BookingSite() {
       });
       notifyByEmail(booking);
       setConfirmed(booking);
-      const fresh = await apiGetBookings();
+      const fresh = await apiGetBookings(adminPassword);
       setBookings(fresh);
       setBrand("");
       setBrandOther("");
       setPlate("");
       setPhone("");
     } catch (err) {
-      const fresh = await apiGetBookings();
+      const fresh = await apiGetBookings(adminPassword);
       setBookings(fresh);
       setSelectedSlot(null);
       setFormError(err.message);
@@ -233,6 +239,8 @@ export default function BookingSite() {
     e.preventDefault();
     const ok = await apiAdminLogin(pwInput);
     if (ok) {
+      // Сначала полный список, потом кабинет: в общем списке нет данных клиентов.
+      setBookings(await apiGetBookings(pwInput));
       setAdminAuthed(true);
       setAdminPassword(pwInput);
       setPwError("");
@@ -244,7 +252,7 @@ export default function BookingSite() {
   async function deleteBooking(id) {
     const ok = await apiDeleteBooking(id, adminPassword);
     if (ok) {
-      const fresh = await apiGetBookings();
+      const fresh = await apiGetBookings(adminPassword);
       setBookings(fresh);
     }
   }
@@ -280,7 +288,7 @@ export default function BookingSite() {
         manual: true,
       });
       notifyByEmail(booking);
-      const fresh = await apiGetBookings();
+      const fresh = await apiGetBookings(adminPassword);
       setBookings(fresh);
       setManualForm({ code: "M1", date: "", time: "", brand: "", brandOther: "", plate: "", phone: "" });
     } catch (err) {
@@ -302,6 +310,17 @@ export default function BookingSite() {
 
   return (
     <div className="site">
+      {/* ---------------- Requisites ---------------- */}
+      <div className="requisites">
+        <div className="section-inner requisites-inner">
+          <span>ИП {IP_NAME}</span>
+          <span>ОГРНИП {OGRNIP}</span>
+          <span>ИНН {INN}</span>
+          <span>{ADDRESS}</span>
+          <a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a>
+        </div>
+      </div>
+
       {/* ---------------- Header ---------------- */}
       <header className="header">
         <div className="header-inner">
