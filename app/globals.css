@@ -121,6 +121,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .brand-name { font-size: 12px; }
 }
 
+/* Список для КПП */
+.admin-print { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 20px; }
+.admin-print h4 { font-size: 14px; display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.print-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.print-controls input { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; color: #f2f1ec; font-family: inherit; }
+.print-sheet { display: none; }
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body { background: #fff; color: #000; }
+  .site > :not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; }
+  .print-sheet h1 { font-size: 20pt; margin-bottom: 12pt; }
+  .print-sheet table { width: 100%; border-collapse: collapse; font-size: 14pt; }
+  .print-sheet th, .print-sheet td { border: 1px solid #000; padding: 6pt 8pt; text-align: left; }
+  .print-sheet th:first-child, .print-sheet td:first-child { width: 36pt; }
+  .print-sheet tr { break-inside: avoid; }
+  .print-sheet th:last-child, .print-sheet td:last-child { width: 70pt; text-align: center; }
+  .print-box { display: inline-block; width: 16pt; height: 16pt; border: 1.5pt solid #000; vertical-align: middle; }
+}
+
 /* Hero */
 .hero { padding: 64px 0 56px; border-bottom: 1px solid var(--line); }
 .hero-inner {
@@ -374,3 +394,29 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .admin-manual h4 { font-family: 'Oswald', sans-serif; font-size: 14px; display: flex; align-items: center; gap: 6px; margin-bottom: 12px; letter-spacing: 0.03em; }
 .manual-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .manual-form button { grid-column: 1 / -1; }
+
+/* Кабинет мастера: крупный шрифт и крупные кнопки */
+.admin-btn { font-size: 15px; padding: 12px 16px; color: #f2f1ec; }
+.modal { max-width: 760px; font-size: 18px; }
+.modal h3 { font-size: 26px; }
+.modal h4 { font-size: 21px; }
+.modal .muted { color: #c9ccd1; }
+.modal .small, .modal .form-error, .modal .manual-tag { font-size: 17px; }
+.modal input, .modal select { font-size: 18px; min-height: 54px; min-width: 0; }
+.modal .btn { font-size: 19px; min-height: 56px; }
+.modal-close { top: 8px; right: 8px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; color: #f2f1ec; }
+.modal-close svg { width: 30px; height: 30px; }
+.modal .admin-login { max-width: 360px; }
+.modal .admin-list { max-height: 55vh; }
+.modal .admin-row { padding: 14px; }
+.modal .admin-row-title { font-size: 20px; }
+.modal .chip-small { font-size: 17px; }
+.modal .icon-btn { flex-shrink: 0; align-items: center; gap: 8px; min-height: 52px; padding: 10px 16px; font-size: 17px; }
+.print-controls input, .print-controls .btn { flex: 1 1 220px; }
+@media (max-width: 560px) {
+  .modal-backdrop { padding: 12px 8px; }
+  .modal { padding: 56px 14px 20px; }
+  .modal .manual-form { grid-template-columns: 1fr; }
+  .modal .admin-row { flex-direction: column; align-items: stretch; }
+  .modal .icon-btn { justify-content: center; }
+}

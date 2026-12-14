@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { flushSync } from "react-dom";
 import {
   Phone,
   MapPin,
@@ -13,6 +14,7 @@ import {
   Plus,
   Clock,
   ShieldCheck,
+  Printer,
 } from "lucide-react";
 import {
   CATEGORIES,
@@ -82,6 +84,14 @@ async function apiAdminLogin(password) {
   return res.ok;
 }
 
+// Следующий рабочий день (воскресенье — выходной).
+function nextWorkday() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  return toISO(d);
+}
+
 // ЗАВТРА: когда будет готова почта, эта функция должна вызывать реальную
 // отправку письма (например, свой API-роут /api/notify через Resend/SMTP).
 // Сейчас это заглушка — уведомление просто печатается в консоль браузера.
@@ -116,6 +126,8 @@ export default function BookingSite() {
   const [pwError, setPwError] = useState("");
   const [manualForm, setManualForm] = useState({ code: "M1", date: "", time: "", brand: "", brandOther: "", plate: "", phone: "" });
   const [manualError, setManualError] = useState("");
+  const [printDate, setPrintDate] = useState(nextWorkday);
+  const [printError, setPrintError] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -257,6 +269,19 @@ export default function BookingSite() {
     }
   }
 
+  async function printGateList() {
+    setPrintError("");
+    // Перед печатью берём свежие записи: кто-то мог записаться только что.
+    // Если загрузка не удалась, не печатаем: пустой или старый лист введёт охрану в заблуждение.
+    const fresh = await apiGetBookings(adminPassword);
+    if (!fresh.some((b) => b.date === printDate && b.plate)) {
+      setPrintError("На эту дату записей нет или список не загрузился.");
+      return;
+    }
+    flushSync(() => setBookings(fresh));
+    window.print();
+  }
+
   async function addManualBooking(e) {
     e.preventDefault();
     setManualError("");
@@ -304,6 +329,8 @@ export default function BookingSite() {
     const nowIso = toISO(new Date());
     return sortedBookings.filter((b) => b.date >= nowIso);
   }, [sortedBookings]);
+
+  const gateList = sortedBookings.filter((b) => b.date === printDate);
 
   const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(ADDRESS)}&output=embed`;
   const yandexHref = `https://yandex.ru/maps/?text=${encodeURIComponent(ADDRESS)}`;
@@ -601,6 +628,23 @@ export default function BookingSite() {
         <span>© {new Date().getFullYear()} Пункт технического осмотра, г. Истра</span>
       </footer>
 
+      {/* ---------------- Лист для КПП (виден только при печати) ---------------- */}
+      {adminAuthed && printDate && (
+        <div className="print-sheet">
+          <h1>Въезд на техосмотр {printDate.split("-").reverse().join(".")}</h1>
+          <table>
+            <thead>
+              <tr><th>№</th><th>Марка</th><th>Гос. номер</th><th>Время въезда</th><th>Отметка</th></tr>
+            </thead>
+            <tbody>
+              {gateList.map((b, i) => (
+                <tr key={b.id || i}><td>{i + 1}</td><td>{b.brand}</td><td>{b.plate}</td><td>{minutesToTime(b.start)}</td><td><span className="print-box" /></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {/* ---------------- Admin modal ---------------- */}
       {adminOpen && (
         <div className="modal-backdrop" onClick={() => setAdminOpen(false)}>
@@ -618,10 +662,20 @@ export default function BookingSite() {
               </form>
             ) : (
               <div className="admin-panel">
+                <div className="admin-print">
+                  <h4><Printer size={14} strokeWidth={2.4} /> Список для КПП</h4>
+                  <div className="print-controls">
+                    <input type="date" value={printDate} onChange={(e) => { setPrintDate(e.target.value); setPrintError(""); }} />
+                    <button type="button" className="btn btn-primary btn-small" onClick={printGateList}>Распечатать</button>
+                  </div>
+                  <p className="muted small">Машин на эту дату: {gateList.length}</p>
+                  {printError && <p className="form-error">{printError}</p>}
+                </div>
+
                 <h3>Записи ({upcomingBookings.length} предстоящих)</h3>
                 <div className="admin-list">
-                  {sortedBookings.length === 0 && <p className="muted small">Записей пока нет.</p>}
-                  {sortedBookings.map((b) => (
+                  {upcomingBookings.length === 0 && <p className="muted small">Предстоящих записей нет.</p>}
+                  {upcomingBookings.map((b) => (
                     <div className="admin-row" key={b.id}>
                       <div className="admin-row-main">
                         <span className="chip chip-small">{b.code}</span>
@@ -630,13 +684,16 @@ export default function BookingSite() {
                             {b.brand} · <span className="mono">{b.plate}</span> {b.manual && <em className="manual-tag">вручную</em>}
                           </div>
                           <div className="muted small mono">
-                            {b.date} · {minutesToTime(b.start)}–{minutesToTime(b.start + b.duration)} · {b.price.toLocaleString("ru-RU")} ₽
+                            {new Date(b.date + "T00:00:00").toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "long" })} · {minutesToTime(b.start)}–{minutesToTime(b.start + b.duration)} · {b.price.toLocaleString("ru-RU")} ₽
                           </div>
                           {b.phone && <div className="muted small">{b.phone}</div>}
                         </div>
                       </div>
-                      <button className="icon-btn" onClick={() => deleteBooking(b.id)} aria-label="Удалить запись">
-                        <Trash2 size={16} />
+                      <button
+                        className="icon-btn"
+                        onClick={() => window.confirm(`Удалить запись ${b.brand} ${b.plate}?`) && deleteBooking(b.id)}
+                      >
+                        <Trash2 size={20} /> Удалить
                       </button>
                     </div>
                   ))}
