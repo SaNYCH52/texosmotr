@@ -7,8 +7,9 @@ export async function DELETE(request, { params }) {
     return NextResponse.json({ error: "Неверный пароль." }, { status: 401 });
   }
 
+  const { id } = await params;
   const bookings = await getBookings();
-  const next = bookings.filter((b) => b.id !== params.id);
+  const next = bookings.filter((b) => b.id !== id);
   await setBookings(next);
 
   return NextResponse.json({ ok: true });
