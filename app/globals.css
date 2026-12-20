@@ -420,3 +420,29 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .modal .admin-row { flex-direction: column; align-items: stretch; }
   .modal .icon-btn { justify-content: center; }
 }
+
+/* Государственная пошлина — заметное предупреждение */
+.fee-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 620px;
+  margin: 22px 0 24px;
+  padding: 16px 18px;
+  border: 1px solid #d88b22;
+  border-left: 5px solid var(--amber);
+  border-radius: 6px;
+  background: rgba(240,164,33,0.12);
+  color: #f7f1e5;
+  font-size: 14px;
+}
+.fee-notice strong {
+  color: #ffc45d;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}
+.fee-notice span { line-height: 1.55; }
+@media (max-width: 560px) {
+  .fee-notice { padding: 14px; font-size: 13px; }
+  .fee-notice strong { font-size: 16px; }
+}
