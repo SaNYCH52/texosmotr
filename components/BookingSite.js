@@ -377,8 +377,11 @@ export default function BookingSite() {
 
   const gateList = sortedBookings.filter((b) => b.date === printDate);
 
-  const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(ADDRESS)}&output=embed`;
-  const yandexHref = `https://yandex.ru/maps/?text=${encodeURIComponent(ADDRESS)}`;
+  // Exact visitor entrance: КПП, not the general site address.
+  const gateCoordinates = "55.913854,36.835474";
+  const mapSrc = `https://www.google.com/maps?q=${gateCoordinates}&output=embed`;
+  const yandexHref = "https://yandex.ru/maps/?rtext=~55.913854,36.835474&rtt=auto";
+  const googleHref = "https://www.google.com/maps/dir/?api=1&destination=55.913854%2C36.835474&travelmode=driving";
 
   return (
     <div className="site">
@@ -695,8 +698,12 @@ export default function BookingSite() {
               <div className="contact-row"><Phone size={18} strokeWidth={2.2} /><a href={`tel:${SECONDARY_PHONE_TEL}`}>{SECONDARY_PHONE_DISPLAY}</a></div>
               <div className="contact-row"><MapPin size={18} strokeWidth={2.2} /><span>{ADDRESS}</span></div>
               <div className="contact-row"><Clock size={18} strokeWidth={2.2} /><span>Пн–Сб 08:00–20:00, Вс — выходной</span></div>
+              <p className="contact-note">Для въезда на техосмотр подъезжайте к КПП по указанной точке. На въезде охрана подскажет, куда пройти.</p>
               <a className="btn btn-ghost btn-small" href={yandexHref} target="_blank" rel="noopener noreferrer">
-                Открыть в Яндекс.Картах
+                Маршрут до КПП в Яндекс.Картах
+              </a>
+              <a className="btn btn-ghost btn-small" href={googleHref} target="_blank" rel="noopener noreferrer">
+                Маршрут до КПП в Google Картах
               </a>
             </div>
             <div className="map-wrap">
