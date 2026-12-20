@@ -451,7 +451,6 @@ export default function BookingSite() {
               </button>
             ))}
           </div>
-          <p className="cat-footnote">* Стоимость для прицепов и полуприцепов уточняйте при записи — зависит от типа оси.</p>
         </div>
       </section>
 
