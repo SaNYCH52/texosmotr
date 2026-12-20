@@ -24,6 +24,8 @@ import {
   ADDRESS,
   PHONE_DISPLAY,
   PHONE_TEL,
+  SECONDARY_PHONE_DISPLAY,
+  SECONDARY_PHONE_TEL,
   IP_NAME,
   OGRNIP,
   INN,
@@ -663,6 +665,7 @@ export default function BookingSite() {
           <div className="contacts-grid">
             <div className="contact-card">
               <div className="contact-row"><Phone size={18} strokeWidth={2.2} /><a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a></div>
+              <div className="contact-row"><Phone size={18} strokeWidth={2.2} /><a href={`tel:${SECONDARY_PHONE_TEL}`}>{SECONDARY_PHONE_DISPLAY}</a></div>
               <div className="contact-row"><MapPin size={18} strokeWidth={2.2} /><span>{ADDRESS}</span></div>
               <div className="contact-row"><Clock size={18} strokeWidth={2.2} /><span>Пн–Сб 08:00–20:00, Вс — выходной</span></div>
               <a className="btn btn-ghost btn-small" href={yandexHref} target="_blank" rel="noopener noreferrer">
