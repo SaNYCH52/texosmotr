@@ -31,7 +31,9 @@ function validate(body, admin) {
   if (manual && !admin) return { error: "Недостаточно прав для ручной записи.", status: 403 };
   const cleanBrand = typeof brand === "string" ? brand.trim() : "";
   const cleanPlate = typeof plate === "string" ? plate.trim().toUpperCase() : "";
-  const cleanPhone = typeof phone === "string" ? phone.trim() : "";
+  const rawPhone = typeof phone === "string" ? phone.trim() : "";
+  const phoneDigits = rawPhone.replace(/\D/g, "");
+  const cleanPhone = rawPhone ? `+${phoneDigits}` : "";
   const digits = cleanPhone.replace(/\D/g, "");
   if (!cleanBrand || cleanBrand.length > 60 || /[<>]/.test(cleanBrand)) return { error: "Укажите корректную марку автомобиля." };
   if (cleanPlate.length < 4 || cleanPlate.length > 15 || !/^[\p{L}\p{N}\s-]+$/u.test(cleanPlate)) return { error: "Укажите корректный госномер автомобиля." };
