@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { flushSync } from "react-dom";
 import {
   Phone,
+  Mail,
   MapPin,
   ChevronLeft,
   ChevronRight,
@@ -716,6 +717,7 @@ export default function BookingSite() {
             <div className="contact-card">
               <div className="contact-row"><Phone size={18} strokeWidth={2.2} /><a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a></div>
               <div className="contact-row"><Phone size={18} strokeWidth={2.2} /><a href={`tel:${SECONDARY_PHONE_TEL}`}>{SECONDARY_PHONE_DISPLAY}</a></div>
+              <div className="contact-row"><Mail size={18} strokeWidth={2.2} /><a href="mailto:alek-demkin@yandex.ru">alek-demkin@yandex.ru</a></div>
               <div className="contact-row"><MapPin size={18} strokeWidth={2.2} /><span>{ADDRESS}</span></div>
               <div className="contact-row"><Clock size={18} strokeWidth={2.2} /><span>Пн–Сб 08:00–20:00, Вс — выходной</span></div>
               <p className="contact-note">Для въезда на техосмотр подъезжайте к КПП по указанной точке. На въезде охрана подскажет, куда пройти.</p>
