@@ -43,14 +43,11 @@ import {
 --------------------------------------------------------------- */
 
 async function apiGetBookings() {
-  try {
-    const res = await fetch("/api/bookings", { cache: "no-store" });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.bookings || [];
-  } catch {
-    return [];
-  }
+  const res = await fetch("/api/bookings", { cache: "no-store" });
+  if (!res.ok) throw new Error("Не удалось загрузить расписание. Обновите страницу или попробуйте ещё раз.");
+  const data = await res.json();
+  if (!Array.isArray(data.bookings)) throw new Error("Сервер вернул некорректное расписание.");
+  return data.bookings;
 }
 
 async function apiCreateBooking(payload) {
@@ -106,6 +103,7 @@ function notifyByEmail(booking) {
 export default function BookingSite() {
   const [bookings, setBookings] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [bookingsError, setBookingsError] = useState("");
 
   const [selectedCode, setSelectedCode] = useState(null);
   const [viewYear, setViewYear] = useState(new Date().getFullYear());
@@ -129,16 +127,39 @@ export default function BookingSite() {
   const [printError, setPrintError] = useState("");
 
   useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const list = await apiGetBookings();
+        if (!active) return;
+        setBookings(list);
+        setBookingsError("");
+      } catch (error) {
+        if (active) setBookingsError(error.message || "Не удалось загрузить расписание.");
+      } finally {
+        if (active) setLoaded(true);
+      }
+    };
+
     (async () => {
       try {
         const session = await fetch("/api/admin/session", { cache: "no-store" }).then((r) => r.json());
-        const list = await apiGetBookings();
-        setBookings(list);
-        if (session.authenticated) setAdminAuthed(true);
-      } finally {
-        setLoaded(true);
+        if (active && session.authenticated) setAdminAuthed(true);
+      } catch {
+        // Booking availability is loaded separately; admin-session failure
+        // must not be interpreted as an empty booking calendar.
       }
+      await refresh();
     })();
+
+    const onFocus = () => refresh();
+    window.addEventListener("focus", onFocus);
+    const interval = window.setInterval(refresh, 20000);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
+    };
   }, []);
 
   const category = selectedCode ? findCategory(selectedCode) : null;
@@ -223,15 +244,25 @@ export default function BookingSite() {
       });
       notifyByEmail(booking);
       setConfirmed(booking);
-      const fresh = await apiGetBookings();
-      setBookings(fresh);
       setBrand("");
       setBrandOther("");
       setPlate("");
       setPhone("");
+      try {
+        const fresh = await apiGetBookings();
+        setBookings(fresh);
+        setBookingsError("");
+      } catch (refreshError) {
+        setBookingsError(refreshError.message || "Запись создана, но расписание не удалось обновить.");
+      }
     } catch (err) {
-      const fresh = await apiGetBookings();
-      setBookings(fresh);
+      try {
+        const fresh = await apiGetBookings();
+        setBookings(fresh);
+        setBookingsError("");
+      } catch (refreshError) {
+        setBookingsError(refreshError.message || "Не удалось обновить расписание.");
+      }
       setSelectedSlot(null);
       setFormError(err.message);
     }
@@ -464,6 +495,22 @@ export default function BookingSite() {
 
           {!loaded ? (
             <p className="muted">Загрузка календаря…</p>
+          ) : bookingsError ? (
+            <div className="booking-error">
+              <p className="form-error">{bookingsError} Свободное время временно скрыто, чтобы не показать ошибочные слоты.</p>
+              <button type="button" className="btn btn-primary" onClick={async () => {
+                setLoaded(false);
+                try {
+                  const fresh = await apiGetBookings();
+                  setBookings(fresh);
+                  setBookingsError("");
+                } catch (error) {
+                  setBookingsError(error.message || "Не удалось загрузить расписание.");
+                } finally {
+                  setLoaded(true);
+                }
+              }}>Повторить загрузку</button>
+            </div>
           ) : confirmed ? (
             <ConfirmedCard booking={confirmed} onReset={resetBookingFlow} />
           ) : (
