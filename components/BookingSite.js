@@ -42,12 +42,9 @@ import {
    API helpers
 --------------------------------------------------------------- */
 
-async function apiGetBookings(password) {
+async function apiGetBookings() {
   try {
-    const res = await fetch("/api/bookings", {
-      cache: "no-store",
-      headers: password ? { "x-admin-password": password } : {},
-    });
+    const res = await fetch("/api/bookings", { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return data.bookings || [];
@@ -67,11 +64,8 @@ async function apiCreateBooking(payload) {
   return data.booking;
 }
 
-async function apiDeleteBooking(id, password) {
-  const res = await fetch(`/api/bookings/${id}`, {
-    method: "DELETE",
-    headers: { "x-admin-password": password },
-  });
+async function apiDeleteBooking(id) {
+  const res = await fetch(`/api/bookings/${id}`, { method: "DELETE" });
   return res.ok;
 }
 
@@ -81,6 +75,12 @@ async function apiAdminLogin(password) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ password }),
   });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, ...data };
+}
+
+async function apiAdminLogout() {
+  const res = await fetch("/api/admin/logout", { method: "POST" });
   return res.ok;
 }
 
@@ -121,7 +121,6 @@ export default function BookingSite() {
 
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminAuthed, setAdminAuthed] = useState(false);
-  const [adminPassword, setAdminPassword] = useState("");
   const [pwInput, setPwInput] = useState("");
   const [pwError, setPwError] = useState("");
   const [manualForm, setManualForm] = useState({ code: "M1", date: "", time: "", brand: "", brandOther: "", plate: "", phone: "" });
@@ -131,9 +130,14 @@ export default function BookingSite() {
 
   useEffect(() => {
     (async () => {
-      const list = await apiGetBookings();
-      setBookings(list);
-      setLoaded(true);
+      try {
+        const session = await fetch("/api/admin/session", { cache: "no-store" }).then((r) => r.json());
+        const list = await apiGetBookings();
+        setBookings(list);
+        if (session.authenticated) setAdminAuthed(true);
+      } finally {
+        setLoaded(true);
+      }
     })();
   }, []);
 
@@ -219,14 +223,14 @@ export default function BookingSite() {
       });
       notifyByEmail(booking);
       setConfirmed(booking);
-      const fresh = await apiGetBookings(adminPassword);
+      const fresh = await apiGetBookings();
       setBookings(fresh);
       setBrand("");
       setBrandOther("");
       setPlate("");
       setPhone("");
     } catch (err) {
-      const fresh = await apiGetBookings(adminPassword);
+      const fresh = await apiGetBookings();
       setBookings(fresh);
       setSelectedSlot(null);
       setFormError(err.message);
@@ -249,31 +253,37 @@ export default function BookingSite() {
 
   async function tryAdminLogin(e) {
     e.preventDefault();
-    const ok = await apiAdminLogin(pwInput);
-    if (ok) {
-      // Сначала полный список, потом кабинет: в общем списке нет данных клиентов.
-      setBookings(await apiGetBookings(pwInput));
+    const result = await apiAdminLogin(pwInput);
+    if (result.ok) {
+      setBookings(await apiGetBookings());
       setAdminAuthed(true);
-      setAdminPassword(pwInput);
+      setPwInput("");
       setPwError("");
     } else {
-      setPwError("Неверный пароль.");
+      setPwError(result.error || "Не удалось войти.");
     }
   }
 
   async function deleteBooking(id) {
-    const ok = await apiDeleteBooking(id, adminPassword);
+    const ok = await apiDeleteBooking(id);
     if (ok) {
-      const fresh = await apiGetBookings(adminPassword);
+      const fresh = await apiGetBookings();
       setBookings(fresh);
     }
+  }
+
+  async function logoutAdmin() {
+    await apiAdminLogout();
+    setAdminAuthed(false);
+    setAdminOpen(false);
+    setBookings(await apiGetBookings());
   }
 
   async function printGateList() {
     setPrintError("");
     // Перед печатью берём свежие записи: кто-то мог записаться только что.
     // Если загрузка не удалась, не печатаем: пустой или старый лист введёт охрану в заблуждение.
-    const fresh = await apiGetBookings(adminPassword);
+    const fresh = await apiGetBookings();
     if (!fresh.some((b) => b.date === printDate && b.plate)) {
       setPrintError("На эту дату записей нет или список не загрузился.");
       return;
@@ -672,6 +682,9 @@ export default function BookingSite() {
                   {printError && <p className="form-error">{printError}</p>}
                 </div>
 
+                <div className="admin-panel-actions">
+                  <button type="button" className="btn btn-ghost btn-small" onClick={logoutAdmin}>Выйти из кабинета</button>
+                </div>
                 <h3>Записи ({upcomingBookings.length} предстоящих)</h3>
                 <div className="admin-list">
                   {upcomingBookings.length === 0 && <p className="muted small">Предстоящих записей нет.</p>}
