@@ -399,6 +399,10 @@ export default function BookingSite() {
               Выберите категорию транспорта, свободное время в календаре — и приезжайте
               точно к своему часу. Диагностическая карта оформляется на месте.
             </p>
+            <div className="fee-notice" role="note" aria-label="Государственная пошлина">
+              <strong>ВНИМАНИЕ: ГОСПОШЛИНА — 500 ₽</strong>
+              <span>Оплачивается отдельно на месте. Это государственная пошлина за внесение сведений в ЕАИСТО при оформлении диагностической карты (подп. 147 п. 1 ст. 333.33 НК РФ). В стоимость техосмотра не входит.</span>
+            </div>
             <div className="hero-actions">
               <a href="#categories" className="btn btn-primary">Выбрать категорию</a>
               <a href="#contacts" className="btn btn-ghost">Как проехать</a>
@@ -417,7 +421,7 @@ export default function BookingSite() {
             <div className="hero-card-code">М1</div>
             <div className="hero-card-row"><span>Категория ТС</span><span>M1 — легковой</span></div>
             <div className="hero-card-row"><span>Длительность</span><span>30 мин</span></div>
-            <div className="hero-card-row"><span>Стоимость</span><span>2 500 ₽</span></div>
+            <div className="hero-card-row"><span>Стоимость осмотра</span><span>1 238 ₽</span></div>
             <div className="hero-card-stamp">ПРОЙДЕНО</div>
           </div>
         </div>
@@ -765,7 +769,8 @@ function ConfirmedCard({ booking, onReset }) {
         <div className="confirm-row"><span>Телефон</span><span>{booking.phone}</span></div>
         <div className="confirm-row"><span>Дата</span><span>{formatDateRu(d)}</span></div>
         <div className="confirm-row"><span>Время</span><span className="mono">{minutesToTime(booking.start)}–{minutesToTime(booking.start + booking.duration)}</span></div>
-        <div className="confirm-row"><span>Стоимость</span><span className="mono">{booking.price.toLocaleString("ru-RU")} ₽</span></div>
+        <div className="confirm-row"><span>Стоимость осмотра</span><span className="mono">{booking.price.toLocaleString("ru-RU")} ₽</span></div>
+        <div className="confirm-row"><span>Госпошлина ЕАИСТО</span><strong className="mono">500 ₽ · на месте</strong></div>
         <div className="confirm-stamp"><Check size={16} strokeWidth={3} /> ЗАПИСЬ ПОДТВЕРЖДЕНА</div>
       </div>
       <p className="muted small confirm-hint">
