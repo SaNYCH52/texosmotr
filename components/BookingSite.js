@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { flushSync } from "react-dom";
 import {
   Phone,
+  Mail,
   MapPin,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +25,8 @@ import {
   ADDRESS,
   PHONE_DISPLAY,
   PHONE_TEL,
+  SECONDARY_PHONE_DISPLAY,
+  SECONDARY_PHONE_TEL,
   IP_NAME,
   OGRNIP,
   INN,
@@ -42,18 +45,12 @@ import {
    API helpers
 --------------------------------------------------------------- */
 
-async function apiGetBookings(password) {
-  try {
-    const res = await fetch("/api/bookings", {
-      cache: "no-store",
-      headers: password ? { "x-admin-password": password } : {},
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.bookings || [];
-  } catch {
-    return [];
-  }
+async function apiGetBookings() {
+  const res = await fetch("/api/bookings", { cache: "no-store" });
+  if (!res.ok) throw new Error("Не удалось загрузить расписание. Обновите страницу или попробуйте ещё раз.");
+  const data = await res.json();
+  if (!Array.isArray(data.bookings)) throw new Error("Сервер вернул некорректное расписание.");
+  return data.bookings;
 }
 
 async function apiCreateBooking(payload) {
@@ -67,11 +64,8 @@ async function apiCreateBooking(payload) {
   return data.booking;
 }
 
-async function apiDeleteBooking(id, password) {
-  const res = await fetch(`/api/bookings/${id}`, {
-    method: "DELETE",
-    headers: { "x-admin-password": password },
-  });
+async function apiDeleteBooking(id) {
+  const res = await fetch(`/api/bookings/${id}`, { method: "DELETE" });
   return res.ok;
 }
 
@@ -81,6 +75,12 @@ async function apiAdminLogin(password) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ password }),
   });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, ...data };
+}
+
+async function apiAdminLogout() {
+  const res = await fetch("/api/admin/logout", { method: "POST" });
   return res.ok;
 }
 
@@ -106,6 +106,7 @@ function notifyByEmail(booking) {
 export default function BookingSite() {
   const [bookings, setBookings] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [bookingsError, setBookingsError] = useState("");
 
   const [selectedCode, setSelectedCode] = useState(null);
   const [viewYear, setViewYear] = useState(new Date().getFullYear());
@@ -115,13 +116,13 @@ export default function BookingSite() {
   const [brand, setBrand] = useState("");
   const [brandOther, setBrandOther] = useState("");
   const [plate, setPlate] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+7");
+  const [phoneCountry, setPhoneCountry] = useState("+7");
   const [confirmed, setConfirmed] = useState(null);
   const [formError, setFormError] = useState("");
 
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminAuthed, setAdminAuthed] = useState(false);
-  const [adminPassword, setAdminPassword] = useState("");
   const [pwInput, setPwInput] = useState("");
   const [pwError, setPwError] = useState("");
   const [manualForm, setManualForm] = useState({ code: "M1", date: "", time: "", brand: "", brandOther: "", plate: "", phone: "" });
@@ -130,11 +131,39 @@ export default function BookingSite() {
   const [printError, setPrintError] = useState("");
 
   useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const list = await apiGetBookings();
+        if (!active) return;
+        setBookings(list);
+        setBookingsError("");
+      } catch (error) {
+        if (active) setBookingsError(error.message || "Не удалось загрузить расписание.");
+      } finally {
+        if (active) setLoaded(true);
+      }
+    };
+
     (async () => {
-      const list = await apiGetBookings();
-      setBookings(list);
-      setLoaded(true);
+      try {
+        const session = await fetch("/api/admin/session", { cache: "no-store" }).then((r) => r.json());
+        if (active && session.authenticated) setAdminAuthed(true);
+      } catch {
+        // Booking availability is loaded separately; admin-session failure
+        // must not be interpreted as an empty booking calendar.
+      }
+      await refresh();
     })();
+
+    const onFocus = () => refresh();
+    window.addEventListener("focus", onFocus);
+    const interval = window.setInterval(refresh, 20000);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
+    };
   }, []);
 
   const category = selectedCode ? findCategory(selectedCode) : null;
@@ -160,7 +189,8 @@ export default function BookingSite() {
     setBrand("");
     setBrandOther("");
     setPlate("");
-    setPhone("");
+    setPhone("+7");
+    setPhoneCountry("+7");
     const el = document.getElementById("booking-widget");
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -202,9 +232,13 @@ export default function BookingSite() {
       setFormError("Укажите гос. номер автомобиля.");
       return;
     }
-    const phoneDigits = phone.replace(/\D/g, "");
-    if (phoneDigits.length < 10) {
-      setFormError("Укажите корректный номер телефона.");
+    const phonePrefix = phoneCountry === "+7-KZ" ? "+7" : phoneCountry;
+    const normalizedPhone = phone.startsWith(phonePrefix)
+      ? phonePrefix + phone.slice(phonePrefix.length).replace(/\D/g, "")
+      : phonePrefix + phone.replace(/\D/g, "");
+    const phoneDigits = normalizedPhone.replace(/\D/g, "");
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      setFormError("Укажите полный номер телефона с кодом выбранной страны.");
       return;
     }
 
@@ -215,19 +249,30 @@ export default function BookingSite() {
         start: selectedSlot,
         brand: finalBrand,
         plate: plate.trim().toUpperCase(),
-        phone: phone.trim(),
+        phone: normalizedPhone,
       });
       notifyByEmail(booking);
       setConfirmed(booking);
-      const fresh = await apiGetBookings(adminPassword);
-      setBookings(fresh);
       setBrand("");
       setBrandOther("");
       setPlate("");
-      setPhone("");
+      setPhone("+7");
+      setPhoneCountry("+7");
+      try {
+        const fresh = await apiGetBookings();
+        setBookings(fresh);
+        setBookingsError("");
+      } catch (refreshError) {
+        setBookingsError(refreshError.message || "Запись создана, но расписание не удалось обновить.");
+      }
     } catch (err) {
-      const fresh = await apiGetBookings(adminPassword);
-      setBookings(fresh);
+      try {
+        const fresh = await apiGetBookings();
+        setBookings(fresh);
+        setBookingsError("");
+      } catch (refreshError) {
+        setBookingsError(refreshError.message || "Не удалось обновить расписание.");
+      }
       setSelectedSlot(null);
       setFormError(err.message);
     }
@@ -249,31 +294,37 @@ export default function BookingSite() {
 
   async function tryAdminLogin(e) {
     e.preventDefault();
-    const ok = await apiAdminLogin(pwInput);
-    if (ok) {
-      // Сначала полный список, потом кабинет: в общем списке нет данных клиентов.
-      setBookings(await apiGetBookings(pwInput));
+    const result = await apiAdminLogin(pwInput);
+    if (result.ok) {
+      setBookings(await apiGetBookings());
       setAdminAuthed(true);
-      setAdminPassword(pwInput);
+      setPwInput("");
       setPwError("");
     } else {
-      setPwError("Неверный пароль.");
+      setPwError(result.error || "Не удалось войти.");
     }
   }
 
   async function deleteBooking(id) {
-    const ok = await apiDeleteBooking(id, adminPassword);
+    const ok = await apiDeleteBooking(id);
     if (ok) {
-      const fresh = await apiGetBookings(adminPassword);
+      const fresh = await apiGetBookings();
       setBookings(fresh);
     }
+  }
+
+  async function logoutAdmin() {
+    await apiAdminLogout();
+    setAdminAuthed(false);
+    setAdminOpen(false);
+    setBookings(await apiGetBookings());
   }
 
   async function printGateList() {
     setPrintError("");
     // Перед печатью берём свежие записи: кто-то мог записаться только что.
     // Если загрузка не удалась, не печатаем: пустой или старый лист введёт охрану в заблуждение.
-    const fresh = await apiGetBookings(adminPassword);
+    const fresh = await apiGetBookings();
     if (!fresh.some((b) => b.date === printDate && b.plate)) {
       setPrintError("На эту дату записей нет или список не загрузился.");
       return;
@@ -332,8 +383,11 @@ export default function BookingSite() {
 
   const gateList = sortedBookings.filter((b) => b.date === printDate);
 
-  const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(ADDRESS)}&output=embed`;
-  const yandexHref = `https://yandex.ru/maps/?text=${encodeURIComponent(ADDRESS)}`;
+  // Exact visitor entrance: КПП, not the general site address.
+  const gateCoordinates = "55.913854,36.835474";
+  const mapSrc = `https://www.google.com/maps?q=${gateCoordinates}&output=embed`;
+  const yandexHref = "https://yandex.ru/maps/?rtext=~55.913854,36.835474&rtt=auto";
+  const googleHref = "https://www.google.com/maps/dir/?api=1&destination=55.913854%2C36.835474&travelmode=driving";
 
   return (
     <div className="site">
@@ -389,6 +443,10 @@ export default function BookingSite() {
               Выберите категорию транспорта, свободное время в календаре — и приезжайте
               точно к своему часу. Диагностическая карта оформляется на месте.
             </p>
+            <div className="fee-notice" role="note" aria-label="Государственная пошлина">
+              <strong>ВНИМАНИЕ: ГОСПОШЛИНА — 500 ₽</strong>
+              <span>Оплачивается отдельно на месте. Это государственная пошлина за внесение сведений в ЕАИСТО при оформлении диагностической карты (подп. 147 п. 1 ст. 333.33 НК РФ). В стоимость техосмотра не входит.</span>
+            </div>
             <div className="hero-actions">
               <a href="#categories" className="btn btn-primary">Выбрать категорию</a>
               <a href="#contacts" className="btn btn-ghost">Как проехать</a>
@@ -407,7 +465,7 @@ export default function BookingSite() {
             <div className="hero-card-code">М1</div>
             <div className="hero-card-row"><span>Категория ТС</span><span>M1 — легковой</span></div>
             <div className="hero-card-row"><span>Длительность</span><span>30 мин</span></div>
-            <div className="hero-card-row"><span>Стоимость</span><span>2 500 ₽</span></div>
+            <div className="hero-card-row"><span>Стоимость осмотра</span><span>1 238 ₽</span></div>
             <div className="hero-card-stamp">ПРОЙДЕНО</div>
           </div>
         </div>
@@ -437,7 +495,6 @@ export default function BookingSite() {
               </button>
             ))}
           </div>
-          <p className="cat-footnote">* Стоимость для прицепов и полуприцепов уточняйте при записи — зависит от типа оси.</p>
         </div>
       </section>
 
@@ -451,6 +508,22 @@ export default function BookingSite() {
 
           {!loaded ? (
             <p className="muted">Загрузка календаря…</p>
+          ) : bookingsError ? (
+            <div className="booking-error">
+              <p className="form-error">{bookingsError} Свободное время временно скрыто, чтобы не показать ошибочные слоты.</p>
+              <button type="button" className="btn btn-primary" onClick={async () => {
+                setLoaded(false);
+                try {
+                  const fresh = await apiGetBookings();
+                  setBookings(fresh);
+                  setBookingsError("");
+                } catch (error) {
+                  setBookingsError(error.message || "Не удалось загрузить расписание.");
+                } finally {
+                  setLoaded(true);
+                }
+              }}>Повторить загрузку</button>
+            </div>
           ) : confirmed ? (
             <ConfirmedCard booking={confirmed} onReset={resetBookingFlow} />
           ) : (
@@ -558,7 +631,47 @@ export default function BookingSite() {
                     </label>
                     <label>
                       Телефон
-                      <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 (___) ___-__-__" />
+                      <select
+                        value={phoneCountry}
+                        onChange={(e) => {
+                          setPhoneCountry(e.target.value);
+                          setPhone(e.target.value === "+7-KZ" ? "+7" : e.target.value);
+                        }}
+                        aria-label="Страна телефонного номера"
+                      >
+                        <option value="+7">Россия (+7)</option>
+                        <option value="+374">Армения (+374)</option>
+                        <option value="+375">Беларусь (+375)</option>
+                        <option value="+7-KZ">Казахстан (+7)</option>
+                        <option value="+995">Грузия (+995)</option>
+                        <option value="+994">Азербайджан (+994)</option>
+                        <option value="+998">Узбекистан (+998)</option>
+                        <option value="+996">Кыргызстан (+996)</option>
+                        <option value="+992">Таджикистан (+992)</option>
+                        <option value="+49">Германия (+49)</option>
+                      </select>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onFocus={() => {
+                          const prefix = phoneCountry === "+7-KZ" ? "+7" : phoneCountry;
+                          if (!phone) setPhone(prefix);
+                        }}
+                        onChange={(e) => {
+                          const prefix = phoneCountry === "+7-KZ" ? "+7" : phoneCountry;
+                          const raw = e.target.value;
+                          const digits = raw.replace(/\D/g, "");
+                          const prefixDigits = prefix.replace(/\D/g, "");
+                          const national = raw.startsWith(prefix)
+                            ? raw.slice(prefix.length).replace(/\D/g, "")
+                            : digits.startsWith(prefixDigits) && raw.startsWith("+")
+                              ? digits.slice(prefixDigits.length)
+                              : digits;
+                          setPhone(prefix + national);
+                        }}
+                        placeholder="+7"
+                        autoComplete="tel"
+                      />
                     </label>
                     {formError && <p className="form-error">{formError}</p>}
                     <button type="submit" className="btn btn-primary">Подтвердить запись</button>
@@ -603,10 +716,16 @@ export default function BookingSite() {
           <div className="contacts-grid">
             <div className="contact-card">
               <div className="contact-row"><Phone size={18} strokeWidth={2.2} /><a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a></div>
+              <div className="contact-row"><Phone size={18} strokeWidth={2.2} /><a href={`tel:${SECONDARY_PHONE_TEL}`}>{SECONDARY_PHONE_DISPLAY}</a></div>
+              <div className="contact-row"><Mail size={18} strokeWidth={2.2} /><a href="mailto:alek-demkin@yandex.ru">alek-demkin@yandex.ru</a></div>
               <div className="contact-row"><MapPin size={18} strokeWidth={2.2} /><span>{ADDRESS}</span></div>
               <div className="contact-row"><Clock size={18} strokeWidth={2.2} /><span>Пн–Сб 08:00–20:00, Вс — выходной</span></div>
+              <p className="contact-note">Для въезда на техосмотр подъезжайте к КПП по указанной точке. На въезде охрана подскажет, куда пройти.</p>
               <a className="btn btn-ghost btn-small" href={yandexHref} target="_blank" rel="noopener noreferrer">
-                Открыть в Яндекс.Картах
+                Маршрут до КПП в Яндекс.Картах
+              </a>
+              <a className="btn btn-ghost btn-small" href={googleHref} target="_blank" rel="noopener noreferrer">
+                Маршрут до КПП в Google Картах
               </a>
             </div>
             <div className="map-wrap">
@@ -634,11 +753,11 @@ export default function BookingSite() {
           <h1>Въезд на техосмотр {printDate.split("-").reverse().join(".")}</h1>
           <table>
             <thead>
-              <tr><th>№</th><th>Марка</th><th>Гос. номер</th><th>Время въезда</th><th>Отметка</th></tr>
+              <tr><th>№</th><th>Марка</th><th>Гос. номер</th><th>Телефон</th><th>Время въезда</th><th>Отметка</th></tr>
             </thead>
             <tbody>
               {gateList.map((b, i) => (
-                <tr key={b.id || i}><td>{i + 1}</td><td>{b.brand}</td><td>{b.plate}</td><td>{minutesToTime(b.start)}</td><td><span className="print-box" /></td></tr>
+                <tr key={b.id || i}><td>{i + 1}</td><td>{b.brand}</td><td>{b.plate}</td><td>{b.phone || "—"}</td><td>{minutesToTime(b.start)}</td><td><span className="print-box" /></td></tr>
               ))}
             </tbody>
           </table>
@@ -672,6 +791,9 @@ export default function BookingSite() {
                   {printError && <p className="form-error">{printError}</p>}
                 </div>
 
+                <div className="admin-panel-actions">
+                  <button type="button" className="btn btn-ghost btn-small" onClick={logoutAdmin}>Выйти из кабинета</button>
+                </div>
                 <h3>Записи ({upcomingBookings.length} предстоящих)</h3>
                 <div className="admin-list">
                   {upcomingBookings.length === 0 && <p className="muted small">Предстоящих записей нет.</p>}
@@ -752,7 +874,8 @@ function ConfirmedCard({ booking, onReset }) {
         <div className="confirm-row"><span>Телефон</span><span>{booking.phone}</span></div>
         <div className="confirm-row"><span>Дата</span><span>{formatDateRu(d)}</span></div>
         <div className="confirm-row"><span>Время</span><span className="mono">{minutesToTime(booking.start)}–{minutesToTime(booking.start + booking.duration)}</span></div>
-        <div className="confirm-row"><span>Стоимость</span><span className="mono">{booking.price.toLocaleString("ru-RU")} ₽</span></div>
+        <div className="confirm-row"><span>Стоимость осмотра</span><span className="mono">{booking.price.toLocaleString("ru-RU")} ₽</span></div>
+        <div className="confirm-row"><span>Госпошлина ЕАИСТО</span><strong className="mono">500 ₽ · на месте</strong></div>
         <div className="confirm-stamp"><Check size={16} strokeWidth={3} /> ЗАПИСЬ ПОДТВЕРЖДЕНА</div>
       </div>
       <p className="muted small confirm-hint">
