@@ -115,7 +115,8 @@ export default function BookingSite() {
   const [brand, setBrand] = useState("");
   const [brandOther, setBrandOther] = useState("");
   const [plate, setPlate] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+7");
+  const [phoneCountry, setPhoneCountry] = useState("+7");
   const [confirmed, setConfirmed] = useState(null);
   const [formError, setFormError] = useState("");
 
@@ -249,7 +250,7 @@ export default function BookingSite() {
       setBrand("");
       setBrandOther("");
       setPlate("");
-      setPhone("");
+      setPhone("+7");
       try {
         const fresh = await apiGetBookings();
         setBookings(fresh);
@@ -620,7 +621,32 @@ export default function BookingSite() {
                     </label>
                     <label>
                       Телефон
-                      <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 (___) ___-__-__" />
+                      <select
+                        value={phoneCountry}
+                        onChange={(e) => {
+                          setPhoneCountry(e.target.value);
+                          setPhone(e.target.value === "+7-KZ" ? "+7" : e.target.value);
+                        }}
+                        aria-label="Страна телефонного номера"
+                      >
+                        <option value="+7">Россия (+7)</option>
+                        <option value="+374">Армения (+374)</option>
+                        <option value="+375">Беларусь (+375)</option>
+                        <option value="+7-KZ">Казахстан (+7)</option>
+                        <option value="+995">Грузия (+995)</option>
+                        <option value="+994">Азербайджан (+994)</option>
+                        <option value="+998">Узбекистан (+998)</option>
+                        <option value="+996">Кыргызстан (+996)</option>
+                        <option value="+992">Таджикистан (+992)</option>
+                        <option value="+49">Германия (+49)</option>
+                      </select>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+7 (___) ___-__-__"
+                        autoComplete="tel"
+                      />
                     </label>
                     {formError && <p className="form-error">{formError}</p>}
                     <button type="submit" className="btn btn-primary">Подтвердить запись</button>
