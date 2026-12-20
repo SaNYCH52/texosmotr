@@ -188,7 +188,8 @@ export default function BookingSite() {
     setBrand("");
     setBrandOther("");
     setPlate("");
-    setPhone("");
+    setPhone("+7");
+    setPhoneCountry("+7");
     const el = document.getElementById("booking-widget");
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -230,9 +231,13 @@ export default function BookingSite() {
       setFormError("Укажите гос. номер автомобиля.");
       return;
     }
-    const phoneDigits = phone.replace(/\D/g, "");
-    if (phoneDigits.length < 10) {
-      setFormError("Укажите корректный номер телефона.");
+    const phonePrefix = phoneCountry === "+7-KZ" ? "+7" : phoneCountry;
+    const normalizedPhone = phone.startsWith(phonePrefix)
+      ? phonePrefix + phone.slice(phonePrefix.length).replace(/\D/g, "")
+      : phonePrefix + phone.replace(/\D/g, "");
+    const phoneDigits = normalizedPhone.replace(/\D/g, "");
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      setFormError("Укажите полный номер телефона с кодом выбранной страны.");
       return;
     }
 
@@ -243,7 +248,7 @@ export default function BookingSite() {
         start: selectedSlot,
         brand: finalBrand,
         plate: plate.trim().toUpperCase(),
-        phone: phone.trim(),
+        phone: normalizedPhone,
       });
       notifyByEmail(booking);
       setConfirmed(booking);
@@ -647,8 +652,23 @@ export default function BookingSite() {
                       <input
                         type="tel"
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+7 (___) ___-__-__"
+                        onFocus={() => {
+                          const prefix = phoneCountry === "+7-KZ" ? "+7" : phoneCountry;
+                          if (!phone) setPhone(prefix);
+                        }}
+                        onChange={(e) => {
+                          const prefix = phoneCountry === "+7-KZ" ? "+7" : phoneCountry;
+                          const raw = e.target.value;
+                          const digits = raw.replace(/\D/g, "");
+                          const prefixDigits = prefix.replace(/\D/g, "");
+                          const national = raw.startsWith(prefix)
+                            ? raw.slice(prefix.length).replace(/\D/g, "")
+                            : digits.startsWith(prefixDigits) && raw.startsWith("+")
+                              ? digits.slice(prefixDigits.length)
+                              : digits;
+                          setPhone(prefix + national);
+                        }}
+                        placeholder="+7"
                         autoComplete="tel"
                       />
                     </label>
@@ -731,11 +751,11 @@ export default function BookingSite() {
           <h1>Въезд на техосмотр {printDate.split("-").reverse().join(".")}</h1>
           <table>
             <thead>
-              <tr><th>№</th><th>Марка</th><th>Гос. номер</th><th>Время въезда</th><th>Отметка</th></tr>
+              <tr><th>№</th><th>Марка</th><th>Гос. номер</th><th>Телефон</th><th>Время въезда</th><th>Отметка</th></tr>
             </thead>
             <tbody>
               {gateList.map((b, i) => (
-                <tr key={b.id || i}><td>{i + 1}</td><td>{b.brand}</td><td>{b.plate}</td><td>{minutesToTime(b.start)}</td><td><span className="print-box" /></td></tr>
+                <tr key={b.id || i}><td>{i + 1}</td><td>{b.brand}</td><td>{b.plate}</td><td>{b.phone || "—"}</td><td>{minutesToTime(b.start)}</td><td><span className="print-box" /></td></tr>
               ))}
             </tbody>
           </table>
