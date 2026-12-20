@@ -1,10 +1,24 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Пункт технического осмотра — Истра",
-  description: "Онлайн-запись на техосмотр в Истре по категориям транспорта: M1, M2, M3, N1, N2, N3, O3/O4, L.",
+  metadataBase: new URL("https://to-istra.ru"),
+  title: "Техосмотр в Истре — запись онлайн | Пункт технического осмотра",
+  description:
+    "Пройдите техосмотр автомобиля в Истре. Онлайн-запись, цены по категориям транспорта, контакты и информация о госпошлине.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "ru_RU",
+    url: "https://to-istra.ru/",
+    siteName: "Пункт технического осмотра — Истра",
+    title: "Техосмотр в Истре — запись онлайн",
+    description:
+      "Онлайн-запись на технический осмотр транспорта в Истре. Цены, категории и контакты.",
+  },
 };
-
+ 
 export default function RootLayout({ children }) {
   return (
     <html lang="ru">
