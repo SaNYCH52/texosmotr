@@ -251,6 +251,7 @@ export default function BookingSite() {
       setBrandOther("");
       setPlate("");
       setPhone("+7");
+      setPhoneCountry("+7");
       try {
         const fresh = await apiGetBookings();
         setBookings(fresh);
