@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   Phone,
@@ -32,7 +32,6 @@ import {
   INN,
   toISO,
   minutesToTime,
-  isSameDay,
   startOfDay,
   moscowDateISO,
   moscowTodayDate,
@@ -122,6 +121,8 @@ export default function BookingSite() {
   const [phoneCountry, setPhoneCountry] = useState("+7");
   const [confirmed, setConfirmed] = useState(null);
   const [formError, setFormError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminAuthed, setAdminAuthed] = useState(false);
@@ -243,6 +244,9 @@ export default function BookingSite() {
       setFormError("Укажите полный номер телефона с кодом выбранной страны.");
       return;
     }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
 
     try {
       const booking = await apiCreateBooking({
@@ -277,6 +281,9 @@ export default function BookingSite() {
       }
       setSelectedSlot(null);
       setFormError(err.message);
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   }
 
@@ -676,7 +683,7 @@ export default function BookingSite() {
                       />
                     </label>
                     {formError && <p className="form-error">{formError}</p>}
-                    <button type="submit" className="btn btn-primary">Подтвердить запись</button>
+                    <button type="submit" className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? "Отправляем…" : "Подтвердить запись"}</button>
                   </form>
                 </div>
               )}
