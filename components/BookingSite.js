@@ -364,7 +364,7 @@ export default function BookingSite() {
         manual: true,
       });
       notifyByEmail(booking);
-      const fresh = await apiGetBookings(adminPassword);
+      const fresh = await apiGetBookings();
       setBookings(fresh);
       setManualForm({ code: "M1", date: "", time: "", brand: "", brandOther: "", plate: "", phone: "" });
     } catch (err) {
