@@ -23,6 +23,7 @@ export async function DELETE(request, { params }) {
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error.code === "BOOKINGS_LOCKED") return NextResponse.json({ error: "Сервис занят. Повторите запрос позже." }, { status: 503 });
-    throw error;
+    console.error("Booking delete failed:", error);
+    return NextResponse.json({ error: "Не удалось удалить запись. Попробуйте позже." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
