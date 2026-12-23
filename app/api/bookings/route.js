@@ -64,8 +64,8 @@ export async function POST(request) {
   if (checked.error) return fail(checked.error, checked.status || 400);
   const { category, date, start, brand, plate, phone, manual } = checked.value;
   try {
-    const booking = await withBookingsLock(async () => {
-      const bookings = await getBookings();
+    const booking = await withBookingsLock(async (client) => {
+      const bookings = await getBookings(client);
       if (!hasFreeWorker(start, category.duration, bookings.filter(b => b.date === date))) {
         const error = new Error("SLOT_TAKEN"); error.code = "SLOT_TAKEN"; throw error;
       }
@@ -74,7 +74,7 @@ export async function POST(request) {
         date, start, duration: category.duration, price: category.price,
         brand, plate, phone, createdAt: new Date().toISOString(), manual,
       };
-      await setBookings([...bookings, item]);
+      await setBookings([...bookings, item], client);
       return item;
     });
     return NextResponse.json({ booking }, { status: 201, headers: { "Cache-Control": "no-store" } });
