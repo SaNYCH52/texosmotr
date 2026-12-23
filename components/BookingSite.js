@@ -34,6 +34,8 @@ import {
   minutesToTime,
   isSameDay,
   startOfDay,
+  moscowDateISO,
+  moscowTodayDate,
   findCategory,
   getMonthCells,
   categoryAllowsWeekday,
@@ -86,7 +88,7 @@ async function apiAdminLogout() {
 
 // Следующий рабочий день (воскресенье — выходной).
 function nextWorkday() {
-  const d = new Date();
+  const d = moscowTodayDate();
   d.setDate(d.getDate() + 1);
   if (d.getDay() === 0) d.setDate(d.getDate() + 1);
   return toISO(d);
@@ -109,8 +111,8 @@ export default function BookingSite() {
   const [bookingsError, setBookingsError] = useState("");
 
   const [selectedCode, setSelectedCode] = useState(null);
-  const [viewYear, setViewYear] = useState(new Date().getFullYear());
-  const [viewMonth, setViewMonth] = useState(new Date().getMonth());
+  const [viewYear, setViewYear] = useState(() => moscowTodayDate().getFullYear());
+  const [viewMonth, setViewMonth] = useState(() => moscowTodayDate().getMonth());
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [brand, setBrand] = useState("");
@@ -168,7 +170,7 @@ export default function BookingSite() {
 
   const category = selectedCode ? findCategory(selectedCode) : null;
   const monthCells = useMemo(() => getMonthCells(viewYear, viewMonth), [viewYear, viewMonth]);
-  const today = useMemo(() => startOfDay(new Date()), []);
+  const today = startOfDay(moscowTodayDate());
 
   function dateStatus(date) {
     if (!category) return "disabled";
@@ -377,7 +379,7 @@ export default function BookingSite() {
     [bookings]
   );
   const upcomingBookings = useMemo(() => {
-    const nowIso = toISO(new Date());
+    const nowIso = moscowDateISO();
     return sortedBookings.filter((b) => b.date >= nowIso);
   }, [sortedBookings]);
 
