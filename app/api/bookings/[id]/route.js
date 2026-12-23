@@ -12,11 +12,11 @@ export async function DELETE(request, { params }) {
   const { id } = await params;
   if (typeof id !== "string" || id.length > 100) return NextResponse.json({ error: "Некорректный идентификатор." }, { status: 400 });
   try {
-    const deleted = await withBookingsLock(async () => {
-      const bookings = await getBookings();
+    const deleted = await withBookingsLock(async (client) => {
+      const bookings = await getBookings(client);
       const next = bookings.filter(b => b.id !== id);
       if (next.length === bookings.length) return false;
-      await setBookings(next);
+      await setBookings(next, client);
       return true;
     });
     if (!deleted) return NextResponse.json({ error: "Запись не найдена." }, { status: 404 });
