@@ -42,11 +42,16 @@ function validate(body, admin) {
 }
 
 export async function GET(request) {
-  const rate = await rateLimit(request, "bookings-read", 120, 60);
-  if (!rate.allowed) return fail("Слишком много запросов. Попробуйте позже.", 429, { retryAfter: rate.retryAfter });
-  const all = await getBookings();
-  const bookings = isAdminRequest(request) ? all : all.map(({ date, start, duration }) => ({ date, start, duration }));
-  return NextResponse.json({ bookings }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  try {
+    const rate = await rateLimit(request, "bookings-read", 120, 60);
+    if (!rate.allowed) return fail("Слишком много запросов. Попробуйте позже.", 429, { retryAfter: rate.retryAfter });
+    const all = await getBookings();
+    const bookings = isAdminRequest(request) ? all : all.map(({ date, start, duration }) => ({ date, start, duration }));
+    return NextResponse.json({ bookings }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  } catch (error) {
+    console.error("Bookings read failed:", error);
+    return fail("Сервис записи временно недоступен. Попробуйте позже.", 503);
+  }
 }
 
 export async function POST(request) {
@@ -81,6 +86,7 @@ export async function POST(request) {
   } catch (error) {
     if (error.code === "SLOT_TAKEN") return fail("Это время уже занято, выберите другое.", 409);
     if (error.code === "BOOKINGS_LOCKED") return fail("Сервис записи занят. Повторите запрос через несколько секунд.", 503, { retryAfter: 2 });
-    throw error;
+    console.error("Booking create failed:", error);
+    return fail("Не удалось сохранить запись. Попробуйте позже.", 503);
   }
 }
