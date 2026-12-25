@@ -42,11 +42,16 @@ function validate(body, admin) {
 }
 
 export async function GET(request) {
-  const rate = await rateLimit(request, "bookings-read", 120, 60);
-  if (!rate.allowed) return fail("Слишком много запросов. Попробуйте позже.", 429, { retryAfter: rate.retryAfter });
-  const all = await getBookings();
-  const bookings = isAdminRequest(request) ? all : all.map(({ date, start, duration }) => ({ date, start, duration }));
-  return NextResponse.json({ bookings }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  try {
+    const rate = await rateLimit(request, "bookings-read", 120, 60);
+    if (!rate.allowed) return fail("Слишком много запросов. Попробуйте позже.", 429, { retryAfter: rate.retryAfter });
+    const all = await getBookings();
+    const bookings = isAdminRequest(request) ? all : all.map(({ date, start, duration }) => ({ date, start, duration }));
+    return NextResponse.json({ bookings }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  } catch (error) {
+    console.error("Bookings read failed:", error);
+    return fail("Сервис записи временно недоступен. Попробуйте позже.", 503);
+  }
 }
 
 export async function POST(request) {
@@ -64,8 +69,8 @@ export async function POST(request) {
   if (checked.error) return fail(checked.error, checked.status || 400);
   const { category, date, start, brand, plate, phone, manual } = checked.value;
   try {
-    const booking = await withBookingsLock(async () => {
-      const bookings = await getBookings();
+    const booking = await withBookingsLock(async (client) => {
+      const bookings = await getBookings(client);
       if (!hasFreeWorker(start, category.duration, bookings.filter(b => b.date === date))) {
         const error = new Error("SLOT_TAKEN"); error.code = "SLOT_TAKEN"; throw error;
       }
@@ -74,13 +79,14 @@ export async function POST(request) {
         date, start, duration: category.duration, price: category.price,
         brand, plate, phone, createdAt: new Date().toISOString(), manual,
       };
-      await setBookings([...bookings, item]);
+      await setBookings([...bookings, item], client);
       return item;
     });
     return NextResponse.json({ booking }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error.code === "SLOT_TAKEN") return fail("Это время уже занято, выберите другое.", 409);
     if (error.code === "BOOKINGS_LOCKED") return fail("Сервис записи занят. Повторите запрос через несколько секунд.", 503, { retryAfter: 2 });
-    throw error;
+    console.error("Booking create failed:", error);
+    return fail("Не удалось сохранить запись. Попробуйте позже.", 503);
   }
 }

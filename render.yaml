@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: texosmotr-staging
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: texosmotr-staging-db
+          property: connectionString
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_SSL
+        value: "false"
+      - key: PG_POOL_MAX
+        value: "3"
+
+databases:
+  - name: texosmotr-staging-db
+    databaseName: texosmotr
+    user: texosmotr
+    region: frankfurt
+    plan: free

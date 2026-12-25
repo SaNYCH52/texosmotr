@@ -12,17 +12,18 @@ export async function DELETE(request, { params }) {
   const { id } = await params;
   if (typeof id !== "string" || id.length > 100) return NextResponse.json({ error: "Некорректный идентификатор." }, { status: 400 });
   try {
-    const deleted = await withBookingsLock(async () => {
-      const bookings = await getBookings();
+    const deleted = await withBookingsLock(async (client) => {
+      const bookings = await getBookings(client);
       const next = bookings.filter(b => b.id !== id);
       if (next.length === bookings.length) return false;
-      await setBookings(next);
+      await setBookings(next, client);
       return true;
     });
     if (!deleted) return NextResponse.json({ error: "Запись не найдена." }, { status: 404 });
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error.code === "BOOKINGS_LOCKED") return NextResponse.json({ error: "Сервис занят. Повторите запрос позже." }, { status: 503 });
-    throw error;
+    console.error("Booking delete failed:", error);
+    return NextResponse.json({ error: "Не удалось удалить запись. Попробуйте позже." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

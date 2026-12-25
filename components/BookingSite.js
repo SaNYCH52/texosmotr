@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   Phone,
@@ -32,8 +32,9 @@ import {
   INN,
   toISO,
   minutesToTime,
-  isSameDay,
   startOfDay,
+  moscowDateISO,
+  moscowTodayDate,
   findCategory,
   getMonthCells,
   categoryAllowsWeekday,
@@ -86,7 +87,7 @@ async function apiAdminLogout() {
 
 // Следующий рабочий день (воскресенье — выходной).
 function nextWorkday() {
-  const d = new Date();
+  const d = moscowTodayDate();
   d.setDate(d.getDate() + 1);
   if (d.getDay() === 0) d.setDate(d.getDate() + 1);
   return toISO(d);
@@ -109,8 +110,8 @@ export default function BookingSite() {
   const [bookingsError, setBookingsError] = useState("");
 
   const [selectedCode, setSelectedCode] = useState(null);
-  const [viewYear, setViewYear] = useState(new Date().getFullYear());
-  const [viewMonth, setViewMonth] = useState(new Date().getMonth());
+  const [viewYear, setViewYear] = useState(() => moscowTodayDate().getFullYear());
+  const [viewMonth, setViewMonth] = useState(() => moscowTodayDate().getMonth());
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [brand, setBrand] = useState("");
@@ -120,6 +121,8 @@ export default function BookingSite() {
   const [phoneCountry, setPhoneCountry] = useState("+7");
   const [confirmed, setConfirmed] = useState(null);
   const [formError, setFormError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminAuthed, setAdminAuthed] = useState(false);
@@ -168,7 +171,7 @@ export default function BookingSite() {
 
   const category = selectedCode ? findCategory(selectedCode) : null;
   const monthCells = useMemo(() => getMonthCells(viewYear, viewMonth), [viewYear, viewMonth]);
-  const today = useMemo(() => startOfDay(new Date()), []);
+  const today = startOfDay(moscowTodayDate());
 
   function dateStatus(date) {
     if (!category) return "disabled";
@@ -241,6 +244,9 @@ export default function BookingSite() {
       setFormError("Укажите полный номер телефона с кодом выбранной страны.");
       return;
     }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
 
     try {
       const booking = await apiCreateBooking({
@@ -275,6 +281,9 @@ export default function BookingSite() {
       }
       setSelectedSlot(null);
       setFormError(err.message);
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   }
 
@@ -364,7 +373,7 @@ export default function BookingSite() {
         manual: true,
       });
       notifyByEmail(booking);
-      const fresh = await apiGetBookings(adminPassword);
+      const fresh = await apiGetBookings();
       setBookings(fresh);
       setManualForm({ code: "M1", date: "", time: "", brand: "", brandOther: "", plate: "", phone: "" });
     } catch (err) {
@@ -377,7 +386,7 @@ export default function BookingSite() {
     [bookings]
   );
   const upcomingBookings = useMemo(() => {
-    const nowIso = toISO(new Date());
+    const nowIso = moscowDateISO();
     return sortedBookings.filter((b) => b.date >= nowIso);
   }, [sortedBookings]);
 
@@ -674,7 +683,7 @@ export default function BookingSite() {
                       />
                     </label>
                     {formError && <p className="form-error">{formError}</p>}
-                    <button type="submit" className="btn btn-primary">Подтвердить запись</button>
+                    <button type="submit" className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? "Отправляем…" : "Подтвердить запись"}</button>
                   </form>
                 </div>
               )}
